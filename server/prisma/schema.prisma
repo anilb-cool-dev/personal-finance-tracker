@@ -1,0 +1,95 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  accounts     Account[]
+  categories   Category[]
+  rules        CategorizationRule[]
+  budgets      Budget[]
+}
+
+model Account {
+  id          String   @id @default(cuid())
+  name        String
+  type        String   // checking, savings, credit_card
+  institution String
+  userId      String
+  createdAt   DateTime @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+}
+
+model Transaction {
+  id              String   @id @default(cuid())
+  accountId       String
+  date            DateTime
+  description     String
+  rawDescription  String
+  amount          Float    // negative = expense, positive = income
+  categoryId      String?
+  notes           String?
+  isPending       Boolean  @default(false)
+  importHash      String   @unique // for duplicate detection
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  account  Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId], references: [id])
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String
+  color     String   @default("#6366f1")
+  icon      String?
+  isDefault Boolean  @default(false)
+  userId    String?
+  createdAt DateTime @default(now())
+
+  user         User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  rules        CategorizationRule[]
+  budgets      Budget[]
+}
+
+model CategorizationRule {
+  id         String   @id @default(cuid())
+  pattern    String   // regex or keyword
+  categoryId String
+  priority   Int      @default(0)
+  userId     String
+  createdAt  DateTime @default(now())
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Budget {
+  id         String   @id @default(cuid())
+  categoryId String
+  userId     String
+  month      String   // YYYY-MM format
+  amount     Float
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, userId, month])
+}
